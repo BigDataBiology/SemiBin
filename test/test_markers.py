@@ -153,6 +153,35 @@ def test_marker_cache_invalidates_on_fasta_change(tmp_path):
         assert check_call.call_count == 1
 
 
+def test_marker_cache_with_digest_ignores_fasta_path(tmp_path):
+    '''With fasta_digest, the cache survives the FASTA moving to a new path
+
+    This is what the long-read path does: it writes the FASTA to a fresh
+    temporary directory on every run.
+    '''
+    out = str(tmp_path / 'out')
+    first = tmp_path / 'run1' / 'input.fasta'
+    second = tmp_path / 'run2' / 'input.fasta'
+    for f in (first, second):
+        f.parent.mkdir()
+        shutil.copy('test/single_sample_data/input.fasta', f)
+    seeds = _run_estimate_seeds(out, fasta_path=str(first), fasta_digest='abc')
+
+    with mock.patch('SemiBin.markers.subprocess.check_call') as check_call:
+        assert _run_estimate_seeds(out, fasta_path=str(second), fasta_digest='abc') == seeds
+        assert check_call.call_count == 0
+
+
+def test_marker_cache_invalidates_on_digest_change(tmp_path):
+    out = str(tmp_path / 'out')
+    _run_estimate_seeds(out, fasta_digest='abc')
+
+    with mock.patch('SemiBin.markers.subprocess.check_call',
+                    wraps=__import__('subprocess').check_call) as check_call:
+        _run_estimate_seeds(out, fasta_digest='def')
+        assert check_call.call_count == 1
+
+
 def test_n_single_copy_markers_matches_hmm():
     with open(markers.MARKER_HMM_PATH) as f:
         names = [line.split()[1] for line in f if line.startswith('NAME ')]

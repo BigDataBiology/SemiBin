@@ -16,22 +16,30 @@ def _marker_cache_fingerprint(
         fasta_path: str,
         binned_length: int,
         orf_finder: str,
-        prodigal_output_faa: str | None) -> dict:
+        prodigal_output_faa: str | None,
+        fasta_digest: str | None = None) -> dict:
     '''Build a fingerprint of inputs that affect ``markers.hmmout``.
 
-    Uses (size, mtime_ns) of the FASTA rather than a content hash to keep the
-    check O(1) on multi-GB files.
+    By default, the FASTA is identified by its path and (size, mtime_ns)
+    rather than by a content hash, to keep the check O(1) on multi-GB files.
+    Callers that write the FASTA to a fresh temporary file on every run (so
+    that its path and mtime always change) should pass ``fasta_digest``, a
+    digest of its contents, which is then used instead.
     '''
-    st = os.stat(fasta_path)
-    return {
+    fingerprint = {
         'schema_version': _MARKER_CACHE_SCHEMA_VERSION,
-        'fasta_abspath': os.path.abspath(fasta_path),
-        'fasta_size': st.st_size,
-        'fasta_mtime_ns': st.st_mtime_ns,
         'binned_length': int(binned_length),
         'orf_finder': orf_finder,
         'prodigal_output_faa': prodigal_output_faa,
     }
+    if fasta_digest is not None:
+        fingerprint['fasta_digest'] = fasta_digest
+    else:
+        st = os.stat(fasta_path)
+        fingerprint['fasta_abspath'] = os.path.abspath(fasta_path)
+        fingerprint['fasta_size'] = st.st_size
+        fingerprint['fasta_mtime_ns'] = st.st_mtime_ns
+    return fingerprint
 
 __normalize_marker_trans = {
     'TIGR00388': 'TIGR00389',
@@ -164,6 +172,7 @@ def estimate_seeds(fasta_path: str,
                  output: str | None = None,
                  orf_finder: str = 'prodigal',
                  prodigal_output_faa: str | None = None,
+                 fasta_digest: str | None = None,
                  ) -> list[str] | dict[str, list[str]]:
     '''Estimate seed contigs (and thus, the number of bins) from a FASTA file
 
@@ -189,6 +198,11 @@ def estimate_seeds(fasta_path: str,
         One of 'prodigal', 'fast-naive', or 'fraggenescan'
     prodigal_output_faa : str, optional
         Pre-computed ORFs to use instead of running the ORF finder
+    fasta_digest : str, optional
+        Digest of the contents of ``fasta_path``. If given, the cache in
+        ``output`` is keyed on it instead of on the path and modification time
+        of ``fasta_path``. Use this when ``fasta_path`` is a temporary file
+        that is recreated on every run.
 
     Returns
     -------
@@ -201,7 +215,8 @@ def estimate_seeds(fasta_path: str,
     logger = logging.getLogger("SemiBin2")
     with tempfile.TemporaryDirectory() as tdir:
         fingerprint = _marker_cache_fingerprint(
-                fasta_path, binned_length, orf_finder, prodigal_output_faa)
+                fasta_path, binned_length, orf_finder, prodigal_output_faa,
+                fasta_digest=fasta_digest)
         input_fasta = fasta_path
         fasta_path = maybe_uncompress(fasta_path, tdir)
         if output is not None:

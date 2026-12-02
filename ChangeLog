@@ -1,4 +1,7 @@
 Unreleased
+	* bin_long: Reuse the cached marker gene results (markers.hmmout) when
+	  rerunning in the same output directory. The cache was keyed on the
+	  path and mtime of a temporary FASTA, so it never hit
 	* multi_easy_bin: Fix crash when collecting the bins at the end of the
 	  run with --no-recluster (it looked for output_prerecluster_bins/
 	  instead of output_bins/) and with --write-pre-reclustering-bins when

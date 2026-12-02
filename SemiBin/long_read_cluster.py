@@ -168,11 +168,18 @@ def cluster_long_read(logger: logging.Logger,
         embedding_with_depth = embedding
 
     import tempfile
+    import hashlib
     with tempfile.TemporaryDirectory() as tdir:
         cfasta = os.path.join(tdir, 'concatenated.fna')
-        with open(cfasta, 'wt') as concat_out:
+        # The FASTA lives in a fresh temporary directory, so its path and
+        # mtime differ on every run: key the marker cache on its contents
+        # instead, so that reruns in the same output directory can reuse it
+        cfasta_digest = hashlib.sha256()
+        with open(cfasta, 'wb') as concat_out:
             for h in contig_list:
-                concat_out.write(f'>{h}\n{contig_dict[h]}\n')
+                record = f'>{h}\n{contig_dict[h]}\n'.encode()
+                cfasta_digest.update(record)
+                concat_out.write(record)
 
         #  This is needed to create the markers.hmmout file. Note that the
         #  FASTA file above has to be closed before the ORF finder and HMMER
@@ -185,7 +192,8 @@ def cluster_long_read(logger: logging.Logger,
             args.num_process,
             output=out,
             orf_finder=args.orf_finder,
-            prodigal_output_faa=args.prodigal_output_faa)
+            prodigal_output_faa=args.prodigal_output_faa,
+            fasta_digest='sha256:' + cfasta_digest.hexdigest())
 
         contig2marker = get_marker(os.path.join(out, 'markers.hmmout'), orf_finder=args.orf_finder,
                                    min_contig_len=binned_length, fasta_path=cfasta, contig_to_marker=True)
