@@ -1,4 +1,8 @@
 Unreleased
+	* multi_easy_bin: Fix crash when collecting the bins at the end of the
+	  run with --no-recluster (it looked for output_prerecluster_bins/
+	  instead of output_bins/) and with --write-pre-reclustering-bins when
+	  no bins were produced before reclustering
 
 Version 2.6.1 Nov 15 2026 by BigDataBiology
 	* bin_long: Close the concatenated contigs FASTA file before running

@@ -375,7 +375,7 @@ def cluster(logger: logging.Logger,
             contig_dict: dict[str, str], *,
             args: argparse.Namespace,
             binned_length: int,
-            minfasta: int) -> None:
+            minfasta: int) -> str:
     """
     Cluster contigs into bins (short-read mode) and write the output
 
@@ -407,6 +407,12 @@ def cluster(logger: logging.Logger,
         Minimum contig length
     minfasta : int
         Minimum bin size (in basepairs) for a bin to be output
+
+    Returns
+    -------
+    final_bin_path : str
+        Directory containing the final bins (after reclustering, if enabled).
+        It always exists on return, but may be empty
     """
     import pandas as pd
     embedding, contig_labels = run_embed_infomap(logger, model, data,
@@ -431,9 +437,9 @@ def cluster(logger: logging.Logger,
                             minfasta=minfasta,
                             output_tag=args.output_tag,
                             output_compression=args.output_compression)
-        if not len(bin_files):
+        if not args.recluster and not len(bin_files):
             logger.warning('No bins were created. Please check your input data.')
-            return
+            return output_bin_path
         if not args.recluster:
             logger.info(f'Number of bins: {len(bin_files)}')
             bin_files.to_csv(os.path.join(out, 'bins_info.tsv'), index=False, sep='\t')
@@ -490,5 +496,9 @@ def cluster(logger: logging.Logger,
         pd.DataFrame({'contig': data.index, 'bin': contig_labels_reclustered}).to_csv(
             os.path.join(out, 'contig_bins.tsv'), index=False, sep='\t')
         log_binning_stats(logger, outputs, contig_dict, binned_length)
+        final_bin_path = output_recluster_bin_path
+    else:
+        final_bin_path = output_bin_path
     logger.info('Binning finished')
+    return final_bin_path
 

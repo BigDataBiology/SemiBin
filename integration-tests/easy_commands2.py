@@ -164,6 +164,24 @@ subprocess.check_call(
         '--epochs', '1',
         '--self-supervised'])
 
+# With --no-recluster, the per-sample bins are in output_bins/ (and this used
+# to crash at the end, looking for output_prerecluster_bins/)
+multi_self_output = 'test-outputs/multi_output_self_no_recluster'
+shutil.rmtree(multi_self_output, ignore_errors=True)
+subprocess.check_call(
+        ['SemiBin2', 'multi_easy_bin',
+        '--no-recluster',
+        '-i', f'{multi_sample_input}/input_multi.fasta',
+        '-o', multi_self_output,
+        '-b'] + multi_sample_input_bams + [
+        '--epochs', '1',
+        '--self-supervised'])
+
+assert os.path.exists(f'{multi_self_output}/bins')
+for i in range(N_MULTI_SAMPLES):
+    assert os.path.exists(f'{multi_self_output}/samples/S{i+1}/output_bins')
+    assert not os.path.exists(f'{multi_self_output}/samples/S{i+1}/output_prerecluster_bins')
+
 # https://github.com/BigDataBiology/SemiBin/issues/128#issuecomment-1784742272
 multi_self_output = 'test-outputs/multi_output_self_pre_recluster_bug'
 shutil.rmtree(multi_self_output, ignore_errors=True)

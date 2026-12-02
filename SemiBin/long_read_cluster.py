@@ -96,7 +96,7 @@ def cluster_long_read(logger: logging.Logger,
                       contig_dict: dict[str, str], *,
                       binned_length: int,
                       args: argparse.Namespace,
-                      minfasta: int) -> None:
+                      minfasta: int) -> str:
     '''Cluster contigs into bins (long-read mode) and write the output
 
     Contigs are embedded with the model and clustered with DBSCAN using a
@@ -132,6 +132,11 @@ def cluster_long_read(logger: logging.Logger,
         options...)
     minfasta : int
         Minimum bin size (in basepairs) for a bin to be output
+
+    Returns
+    -------
+    output_bin_path : str
+        Directory containing the bins (``<out>/output_bins``)
     '''
     import pandas as pd
     from .utils import norm_abundance
@@ -247,3 +252,4 @@ def cluster_long_read(logger: logging.Logger,
             os.path.join(out, 'contig_bins.tsv'), index=False, sep='\t')
     log_binning_stats(logger, written, contig_dict, binned_length)
     logger.info('Finished binning.')
+    return output_bin_path

@@ -1335,16 +1335,16 @@ def binning_long(logger: logging.Logger,
                  output: str,
                  device,
                  environment: str | None, *,
-                 args: argparse.Namespace) -> None:
+                 args: argparse.Namespace) -> str:
     """
     Cluster the contigs to get the final bins (long-read mode)
 
-    See ``binning_short`` for the meaning of the arguments.
+    See ``binning_short`` for the meaning of the arguments and return value.
     """
     from .long_read_cluster import cluster_long_read
     logger.info('Start binning.')
     is_combined, n_sample, data, model = binning_preprocess(data, getattr(args, 'depth_metabat2', None), model_path, environment, device)
-    cluster_long_read(logger,
+    return cluster_long_read(logger,
                       model,
                       data,
                       device,
@@ -1366,7 +1366,7 @@ def binning_short(logger: logging.Logger,
                   output: str,
                   device,
                   environment: str | None, *,
-                  args: argparse.Namespace) -> None:
+                  args: argparse.Namespace) -> str:
     """
     Cluster the contigs to get the final bins (short-read mode)
 
@@ -1390,12 +1390,17 @@ def binning_short(logger: logging.Logger,
         Use the pretrained model for this environment
     args : argparse.Namespace
         Command line arguments (for clustering and output options)
+
+    Returns
+    -------
+    bin_dir : str
+        Directory containing the final bins
     """
     from .cluster import cluster
     logger.info('Start binning.')
 
     is_combined, n_sample, data, model = binning_preprocess(data, getattr(args, 'depth_metabat2', None), model_path, environment, device)
-    cluster(
+    return cluster(
         logger,
         model=model,
         data=data,
@@ -1519,6 +1524,7 @@ def multi_easy_binning(logger: logging.Logger, args: argparse.Namespace, device)
 
     sample_list = generate_sequence_features_multi(logger, args)
 
+    sample_bin_dirs = {}
     for sample_index, sample in enumerate(sample_list):
         sample_fasta = os.path.join(
             args.output, 'samples', f'{sample}.fa')
@@ -1570,19 +1576,15 @@ def multi_easy_binning(logger: logging.Logger, args: argparse.Namespace, device)
         }
 
         if args.sequencing_type == 'short_read':
-            binning_short(**binning_kwargs)
+            sample_bin_dirs[sample] = binning_short(**binning_kwargs)
         else:
-            binning_long(**binning_kwargs)
+            sample_bin_dirs[sample] = binning_long(**binning_kwargs)
 
     os.makedirs(os.path.join(args.output, 'bins'), exist_ok=True)
     for sample in sample_list:
-        if args.sequencing_type != 'short_read' or \
-            (args.recluster and not args.write_pre_reclustering_bins):
-            bin_dir_name = 'output_bins'
-        else:
-            bin_dir_name = 'output_recluster_bins' if args.recluster else 'output_prerecluster_bins'
-        for bin_fname in os.listdir(os.path.join(args.output, 'samples', sample, bin_dir_name)):
-            original_path = os.path.join(args.output, 'samples', sample, bin_dir_name, bin_fname)
+        bin_dir = sample_bin_dirs[sample]
+        for bin_fname in os.listdir(bin_dir):
+            original_path = os.path.join(bin_dir, bin_fname)
             new_file = f'{sample}_{bin_fname}'
             new_path = os.path.join(args.output, 'bins', new_file)
             shutil.copyfile(original_path, new_path)

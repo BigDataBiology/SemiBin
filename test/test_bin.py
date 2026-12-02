@@ -7,6 +7,7 @@ import logging
 import pandas as pd
 import numpy as np
 import argparse
+import pytest
 
 def test_bin(tmpdir):
     contig_dict = {h:seq for h,seq in fasta_iter('test/bin_data/input.fasta')}
@@ -72,6 +73,76 @@ def test_bin(tmpdir):
             contig_bin2[h] = ix
     assert contig_bin2 == contig_bin['bin'].to_dict()
 
+
+
+def _bin_args(**kwargs):
+    base = dict(
+        num_process=1,
+        max_edges=20,
+        max_node=1,
+        recluster=True,
+        random_seed=None,
+        orf_finder='prodigal',
+        depth_metabat2=None,
+        output_compression='none',
+        prodigal_output_faa=None,
+        write_pre_reclustering_bins=False,
+        output_tag=None,
+        )
+    base.update(kwargs)
+    return argparse.Namespace(**base)
+
+
+@pytest.mark.parametrize('recluster,write_pre,expected', [
+    (False, False, 'output_bins'),
+    (False, True,  'output_bins'),
+    (True,  False, 'output_bins'),
+    (True,  True,  'output_recluster_bins'),
+    ])
+@pytest.mark.parametrize('minfasta', [0, 10**9])
+def test_binning_short_returns_bin_dir(tmpdir, recluster, write_pre, expected, minfasta):
+    # binning_short must return the directory holding the final bins, and
+    # that directory must exist even when no bins are produced (minfasta is
+    # too large): multi_easy_binning lists it to collect the bins
+    contig_dict = {h:seq for h,seq in fasta_iter('test/bin_data/input.fasta')}
+    odir = f'{tmpdir}/out'
+    os.makedirs(odir)
+    bin_dir = binning_short(data='test/bin_data/data.csv',
+            logger=logging,
+            minfasta=minfasta,
+            device='cpu',
+            args=_bin_args(recluster=recluster, write_pre_reclustering_bins=write_pre),
+            environment=None,
+            output=odir,
+            binned_length=1000,
+            contig_dict=contig_dict,
+            model_path='test/bin_data/model.pt',
+            )
+    assert bin_dir == os.path.join(odir, expected)
+    assert os.path.isdir(bin_dir)
+    if minfasta == 0:
+        assert len(os.listdir(bin_dir)) > 0
+    else:
+        assert os.listdir(bin_dir) == []
+
+
+def test_binning_long_returns_bin_dir(tmpdir):
+    contig_dict = {h:seq for h,seq in fasta_iter('test/bin_data/input.fasta')}
+    odir = f'{tmpdir}/out'
+    os.makedirs(odir)
+    bin_dir = binning_long(data='test/bin_data/data.csv',
+            environment=None,
+            minfasta=0,
+            logger=logging,
+            output=odir,
+            args=_bin_args(recluster=False),
+            binned_length=1000,
+            contig_dict=contig_dict,
+            device='cpu',
+            model_path='test/bin_data/model.pt',
+            )
+    assert bin_dir == os.path.join(odir, 'output_bins')
+    assert len(os.listdir(bin_dir)) > 0
 
 
 def test_cluster():
