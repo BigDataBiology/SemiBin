@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `multi_easy_bin --no-recluster` (short reads) crashed with `FileNotFoundError` at the very end of the run, after every sample had been trained and binned, because it looked for the bins in `output_prerecluster_bins/` instead of `output_bins/`. The same crash happened with `--write-pre-reclustering-bins` when a sample produced no bins before reclustering. The clustering step now reports which directory it wrote the bins to, so the two can no longer disagree.
+- `multi_easy_bin` never cleared the combined `bins/` directory, so rerunning into the same output directory left bins from the previous run mixed in with the new ones (for example, when the rerun produced fewer bins). The directory is now removed (with a warning) before the new bins are copied in, as was already done for each sample's own bin directories.
 
 ## Version 2.6.1
 

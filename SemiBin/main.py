@@ -1580,14 +1580,35 @@ def multi_easy_binning(logger: logging.Logger, args: argparse.Namespace, device)
         else:
             sample_bin_dirs[sample] = binning_long(**binning_kwargs)
 
-    os.makedirs(os.path.join(args.output, 'bins'), exist_ok=True)
-    for sample in sample_list:
-        bin_dir = sample_bin_dirs[sample]
+    collect_sample_bins(logger, os.path.join(args.output, 'bins'),
+                        [(sample, sample_bin_dirs[sample]) for sample in sample_list])
+
+
+def collect_sample_bins(logger: logging.Logger,
+                        bins_dir: str,
+                        sample_bin_dirs: list[tuple[str, str]]) -> None:
+    """
+    Copy the bins of each sample into ``bins_dir`` as ``<sample>_<bin file>``
+
+    ``bins_dir`` is cleared first (with a warning) if it already exists, so
+    that bins left over from a previous run are not mixed in.
+
+    Parameters
+    ----------
+    logger : logging.Logger
+    bins_dir : str
+        Destination directory
+    sample_bin_dirs : list of (str, str)
+        Pairs of (sample name, directory with that sample's bins)
+    """
+    if os.path.exists(bins_dir):
+        logger.warning(f'Previous output directory `{bins_dir}` found. Over-writing it.')
+        shutil.rmtree(bins_dir)
+    os.makedirs(bins_dir)
+    for sample, bin_dir in sample_bin_dirs:
         for bin_fname in os.listdir(bin_dir):
-            original_path = os.path.join(bin_dir, bin_fname)
-            new_file = f'{sample}_{bin_fname}'
-            new_path = os.path.join(args.output, 'bins', new_file)
-            shutil.copyfile(original_path, new_path)
+            shutil.copyfile(os.path.join(bin_dir, bin_fname),
+                            os.path.join(bins_dir, f'{sample}_{bin_fname}'))
 
 
 def split_contigs(logger: logging.Logger, contig_fasta: str, *, output: str, min_length: int) -> str:

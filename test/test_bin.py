@@ -1,4 +1,4 @@
-from SemiBin.main import binning_short, binning_preprocess, binning_long
+from SemiBin.main import binning_short, binning_preprocess, binning_long, collect_sample_bins
 from SemiBin.cluster import run_embed_infomap, recluster_bins
 from SemiBin.fasta import fasta_iter
 from glob import glob
@@ -143,6 +143,40 @@ def test_binning_long_returns_bin_dir(tmpdir):
             )
     assert bin_dir == os.path.join(odir, 'output_bins')
     assert len(os.listdir(bin_dir)) > 0
+
+
+def test_collect_sample_bins(tmpdir, caplog):
+    for sample, bins in [('S1', ['a.fa', 'b.fa']), ('S2', ['a.fa'])]:
+        os.makedirs(f'{tmpdir}/{sample}')
+        for b in bins:
+            with open(f'{tmpdir}/{sample}/{b}', 'w') as f:
+                f.write(f'>{sample}_{b}\nACGT\n')
+    os.makedirs(f'{tmpdir}/empty')
+
+    bins_dir = f'{tmpdir}/bins'
+    # Leftover from a previous run, which must not survive
+    os.makedirs(bins_dir)
+    with open(f'{bins_dir}/S3_old.fa', 'w') as f:
+        f.write('>old\nACGT\n')
+
+    logger = logging.getLogger('test_collect_sample_bins')
+    with caplog.at_level(logging.WARNING, logger=logger.name):
+        collect_sample_bins(logger, bins_dir,
+                            [('S1', f'{tmpdir}/S1'),
+                             ('S2', f'{tmpdir}/S2'),
+                             ('S3', f'{tmpdir}/empty')])
+    assert sorted(os.listdir(bins_dir)) == ['S1_a.fa', 'S1_b.fa', 'S2_a.fa']
+    with open(f'{bins_dir}/S1_b.fa') as f:
+        assert f.read() == '>S1_b.fa\nACGT\n'
+    assert any('Over-writing' in r.message for r in caplog.records)
+
+    # No previous directory: no warning
+    caplog.clear()
+    bins_dir2 = f'{tmpdir}/bins2'
+    with caplog.at_level(logging.WARNING, logger=logger.name):
+        collect_sample_bins(logger, bins_dir2, [('S2', f'{tmpdir}/S2')])
+    assert os.listdir(bins_dir2) == ['S2_a.fa']
+    assert not caplog.records
 
 
 def test_cluster():

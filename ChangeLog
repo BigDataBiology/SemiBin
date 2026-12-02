@@ -3,6 +3,8 @@ Unreleased
 	  run with --no-recluster (it looked for output_prerecluster_bins/
 	  instead of output_bins/) and with --write-pre-reclustering-bins when
 	  no bins were produced before reclustering
+	* multi_easy_bin: Clear the bins/ output directory (with a warning) if
+	  it exists, so bins from a previous run are not mixed with new ones
 
 Version 2.6.1 Nov 15 2026 by BigDataBiology
 	* bin_long: Close the concatenated contigs FASTA file before running
