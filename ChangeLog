@@ -1,4 +1,6 @@
 Unreleased
+
+Version 2.6.2 Dec 07 2026 by BigDataBiology
 	* bin_long: Reuse the cached marker gene results (markers.hmmout) when
 	  rerunning in the same output directory. The cache was keyed on the
 	  path and mtime of a temporary FASTA, so it never hit
